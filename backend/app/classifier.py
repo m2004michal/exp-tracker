@@ -23,7 +23,7 @@ def classify_payment(title: str | None, operation_type: str, db: Session) -> int
     rules = db.query(CategoryRule).order_by(CategoryRule.priority.desc()).all()
     for rule in rules:
         target = title if rule.match_field == "title" else operation_type
-        if target and rule.match_pattern.upper() in target.upper():
+        if _rule_matches(rule.match_pattern, target):
             return rule.category_id
 
     # 3. Fall back to default ("Other") category
@@ -81,6 +81,56 @@ def _title_core(title: str) -> str:
     t = re.sub(r'\s{2,}', ' ', t).strip()
 
     return t
+
+
+def _rule_matches(pattern: str, target: str | None) -> bool:
+    if not target:
+        return False
+    pattern_u = pattern.upper()
+    target_u = target.upper()
+    if pattern_u in target_u:
+        return True
+
+    # Secondary matching with normalized text to handle diacritics and
+    # legacy mojibake-encoded rule strings.
+    pattern_n = _normalize_text(pattern)
+    target_n = _normalize_text(target)
+    return bool(pattern_n) and pattern_n in target_n
+
+
+def _normalize_text(value: str) -> str:
+    import re
+    import unicodedata
+
+    s = value.replace("\xa0", " ").upper()
+    # Manual transliteration for Polish letters that are otherwise dropped by
+    # ASCII normalization (notably Ł/ł).
+    pl_map = str.maketrans({
+        "Ą": "A",
+        "Ć": "C",
+        "Ę": "E",
+        "Ł": "L",
+        "Ń": "N",
+        "Ó": "O",
+        "Ś": "S",
+        "Ż": "Z",
+        "Ź": "Z",
+        "ą": "a",
+        "ć": "c",
+        "ę": "e",
+        "ł": "l",
+        "ń": "n",
+        "ó": "o",
+        "ś": "s",
+        "ż": "z",
+        "ź": "z",
+    })
+    s = s.translate(pl_map)
+    s = unicodedata.normalize("NFKD", s)
+    s = s.encode("ascii", "ignore").decode("ascii")
+    s = re.sub(r"[^A-Z0-9]+", " ", s)
+    s = re.sub(r"\s{2,}", " ", s).strip()
+    return s
 
 
 def reclassify_by_title(title: str, category_id: int, db: Session) -> int:

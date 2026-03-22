@@ -1,9 +1,12 @@
-"""Parser for mBank CSV export files (Windows-1250, semicolon-delimited).
+"""Parser for bank CSV exports.
 
-Handles both credit card (8-column) and checking/EKONTO (9-column with balance) formats
-by reading the header row to determine column positions.
+Supports:
+- mBank exports (Windows-1250, semicolon-delimited, metadata preamble)
+- Bank Millennium exports (quoted, comma-delimited, debit/credit columns)
 """
 
+import csv
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -48,8 +51,89 @@ def _parse_amount(s: str) -> Decimal:
     return Decimal(s.replace(",", ".").replace(" ", "").replace("\xa0", "").strip())
 
 
-def parse_mbank_csv(raw_bytes: bytes) -> tuple[CsvMetadata, list[CsvTransaction]]:
-    text = raw_bytes.decode("windows-1250")
+def _decode_csv_bytes(raw_bytes: bytes) -> str:
+    # Millennium exports are usually UTF-8 (sometimes with BOM), while mBank
+    # exports are often Windows-1250.
+    for encoding in ("utf-8-sig", "windows-1250"):
+        try:
+            return raw_bytes.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw_bytes.decode("utf-8", errors="replace")
+
+
+def _first_non_empty(lines: Iterable[str]) -> str:
+    for line in lines:
+        stripped = line.strip()
+        if stripped:
+            return stripped
+    return ""
+
+
+def _parse_millennium_csv(text: str) -> tuple[CsvMetadata, list[CsvTransaction]]:
+    reader = csv.DictReader(text.splitlines(), delimiter=",", quotechar='"')
+    transactions: list[CsvTransaction] = []
+
+    account_number = ""
+    currency = ""
+
+    for row in reader:
+        account_number = account_number or (row.get("Numer rachunku/karty") or "").strip()
+        row_currency = (row.get("Waluta") or "").strip()
+        if not currency and row_currency:
+            currency = row_currency
+
+        booking_raw = (row.get("Data rozliczenia") or "").strip()
+        operation_raw = (row.get("Data transakcji") or "").strip()
+        if not booking_raw or not operation_raw:
+            continue
+
+        try:
+            booking_date = date.fromisoformat(booking_raw)
+            operation_date = date.fromisoformat(operation_raw)
+        except ValueError:
+            continue
+
+        debit_raw = (row.get("Obciążenia") or "").strip()
+        credit_raw = (row.get("Uznania") or "").strip()
+        if not debit_raw and not credit_raw:
+            continue
+
+        try:
+            if debit_raw:
+                amount = _parse_amount(debit_raw)
+                if amount > 0:
+                    amount = -amount
+            else:
+                amount = _parse_amount(credit_raw)
+                if amount < 0:
+                    amount = -amount
+        except Exception:
+            continue
+
+        transactions.append(
+            CsvTransaction(
+                booking_date=booking_date,
+                operation_date=operation_date,
+                operation_type=(row.get("Rodzaj transakcji") or "").strip(),
+                title=(row.get("Opis") or "").strip(),
+                sender_receiver=(row.get("Odbiorca/Zleceniodawca") or "").strip(),
+                counterparty_account=(row.get("Na konto/Z konta") or "").strip(),
+                card_used="",
+                amount=amount,
+            )
+        )
+
+    metadata = CsvMetadata(
+        client_name="",
+        account_type="Bank Millennium",
+        currency=currency or "PLN",
+        account_number=account_number,
+    )
+    return metadata, transactions
+
+
+def _parse_mbank_csv(text: str) -> tuple[CsvMetadata, list[CsvTransaction]]:
     lines = text.splitlines()
 
     client_name = ""
@@ -152,3 +236,12 @@ def parse_mbank_csv(raw_bytes: bytes) -> tuple[CsvMetadata, list[CsvTransaction]
     )
 
     return metadata, transactions
+
+
+def parse_mbank_csv(raw_bytes: bytes) -> tuple[CsvMetadata, list[CsvTransaction]]:
+    text = _decode_csv_bytes(raw_bytes)
+    first_line = _first_non_empty(text.splitlines())
+
+    if first_line.startswith('"Numer rachunku/karty"'):
+        return _parse_millennium_csv(text)
+    return _parse_mbank_csv(text)

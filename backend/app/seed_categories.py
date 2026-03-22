@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+
 from .models import Category, CategoryRule
 
 DEFAULT_CATEGORIES = [
@@ -33,8 +34,10 @@ DEFAULT_RULES = [
     ("PIZZA", "title", "Restaurants & Food", 10),
     ("SUBWAY", "title", "Restaurants & Food", 10),
     ("PYSZNE", "title", "Restaurants & Food", 10),
-    ("EATS PENDING", "title", "Restaurants & Food", 15),
+    ("RESTAURACJA", "title", "Restaurants & Food", 12),
+    ("RESTAURANT", "title", "Restaurants & Food", 12),
     ("UBER EATS", "title", "Restaurants & Food", 15),
+    ("EATS PENDING", "title", "Restaurants & Food", 15),
     ("POPEYES", "title", "Restaurants & Food", 10),
     ("COSTA COFFEE", "title", "Restaurants & Food", 10),
     ("COFFEE", "title", "Restaurants & Food", 5),
@@ -50,6 +53,10 @@ DEFAULT_RULES = [
     ("PARKING", "title", "Fuel & Transport", 10),
     ("MYJNIA", "title", "Fuel & Transport", 10),
     ("ORLENPAY", "title", "Fuel & Transport", 10),
+    ("LOT", "title", "Fuel & Transport", 12),
+    ("RYANAIR", "title", "Fuel & Transport", 12),
+    ("WIZZAIR", "title", "Fuel & Transport", 12),
+    ("PNR(", "title", "Fuel & Transport", 12),
     # Subscriptions
     ("APPLE.COM/BILL", "title", "Subscriptions", 10),
     ("NETFLIX", "title", "Subscriptions", 10),
@@ -64,6 +71,9 @@ DEFAULT_RULES = [
     ("DIGITALOCEAN", "title", "Subscriptions", 10),
     ("DIGITALOCEA", "title", "Subscriptions", 10),
     ("GODADDY", "title", "Subscriptions", 10),
+    ("HBO", "title", "Subscriptions", 10),
+    ("MAX.COM", "title", "Subscriptions", 10),
+    ("PRIME PMTS", "title", "Subscriptions", 10),
     # Shopping & Retail
     ("ALLEGRO", "title", "Shopping & Retail", 10),
     ("AMAZON", "title", "Shopping & Retail", 10),
@@ -71,72 +81,92 @@ DEFAULT_RULES = [
     ("IKEA", "title", "Shopping & Retail", 10),
     ("CASTORAMA", "title", "Shopping & Retail", 10),
     ("EMPIK", "title", "Shopping & Retail", 10),
+    ("TEMU", "title", "Shopping & Retail", 10),
     # Health & Pharmacy
     ("ROSSMANN", "title", "Health & Pharmacy", 10),
     ("APTEKA", "title", "Health & Pharmacy", 10),
     # Entertainment
     ("CINEMA", "title", "Entertainment", 10),
+    ("CINEMA CITY", "title", "Entertainment", 10),
+    ("MULTIKINO", "title", "Entertainment", 10),
+    ("VALVE", "title", "Entertainment", 10),
+    ("STEAM", "title", "Entertainment", 10),
+    ("PLAYSTATION", "title", "Entertainment", 10),
     ("ZDROFIT", "title", "Entertainment", 10),
-    # Fees & Banking (match on operation_type)
-    ("OPŁATA", "operation_type", "Fees & Banking", 5),
+    # Fees & Banking (operation_type)
+    ("OPLATA", "operation_type", "Fees & Banking", 5),
     ("ODSETKI", "operation_type", "Fees & Banking", 5),
     ("PROWIZJA", "operation_type", "Fees & Banking", 5),
     ("KAPITALIZACJA", "operation_type", "Fees & Banking", 5),
     ("PODATEK OD ODSETEK", "operation_type", "Fees & Banking", 5),
     ("OPLATA ZA SMS", "operation_type", "Fees & Banking", 5),
-    ("OPŁATA ZA KARTĘ", "operation_type", "Fees & Banking", 5),
-    ("PROWIZJA ZA WPŁATĘ", "operation_type", "Fees & Banking", 5),
     ("OTWARCIE RACHUNKU", "operation_type", "Fees & Banking", 5),
-    # Transfers (match on operation_type)
-    ("SPŁATA", "operation_type", "Transfers", 5),
-    ("PRZELEW WEWNĘTRZNY", "operation_type", "Transfers", 5),
-    ("BLIK P2P", "operation_type", "Transfers", 5),
-    ("PRZELEW WŁASNY", "operation_type", "Transfers", 5),
-    ("PRZELEW ZEWNĘTRZNY", "operation_type", "Transfers", 5),
-    ("PRZELEW WEWNĘTRZNY PRZYCHODZĄCY", "operation_type", "Transfers", 5),
-    ("PRZELEW WEWNĘTRZNY WYCHODZĄCY", "operation_type", "Transfers", 5),
-    ("PRZELEW MTRANSFER", "operation_type", "Transfers", 5),
-    ("PRZELEW EXPRESS", "operation_type", "Transfers", 5),
-    ("PRZELEW SEPA", "operation_type", "Transfers", 5),
-    ("RĘCZNA SPŁATA", "operation_type", "Transfers", 5),
-    ("WPŁATA WE WPŁATOMACIE", "operation_type", "Transfers", 5),
+    # Transfers (operation_type)
+    ("PRZELEW NA TELEFON", "operation_type", "Transfers", 25),
+    ("PRZELEW PRZYCHODZACY", "operation_type", "Transfers", 20),
+    ("PRZELEW DO INNEGO BANKU", "operation_type", "Transfers", 20),
+    ("PRZELEW WEWNETRZNY", "operation_type", "Transfers", 20),
+    ("PRZELEW WLASNY", "operation_type", "Transfers", 20),
+    ("PRZELEW ZEWNETRZNY", "operation_type", "Transfers", 20),
+    ("PRZELEW MTRANSFER", "operation_type", "Transfers", 20),
+    ("PRZELEW EXPRESS", "operation_type", "Transfers", 20),
+    ("PRZELEW SEPA", "operation_type", "Transfers", 20),
+    ("PRZEKAZ SEPA", "operation_type", "Transfers", 20),
+    ("WPLATA", "operation_type", "Transfers", 20),
+    ("BLIK P2P", "operation_type", "Transfers", 10),
+    ("SPLATA", "operation_type", "Transfers", 10),
     # ATM withdrawals
-    ("WYPŁATA W BANKOMACIE", "operation_type", "Fuel & Transport", 3),
-    ("BLIK WYPŁATA ATM", "operation_type", "Fuel & Transport", 3),
-    # BLIK purchases & returns
+    ("WYPLATA W BANKOMACIE", "operation_type", "Fuel & Transport", 5),
+    ("BLIK WYPLATA ATM", "operation_type", "Fuel & Transport", 5),
+    # Card and BLIK fallback
+    ("PLATNOSC CYKLICZNA KARTA", "operation_type", "Subscriptions", 6),
+    ("PLATNOSC BLIK W INTERNECIE", "operation_type", "Shopping & Retail", 2),
+    ("PLATNOSC BLIK", "operation_type", "Shopping & Retail", 2),
+    ("PLATNOSC KARTA W INTERNECIE", "operation_type", "Shopping & Retail", 2),
+    ("PLATNOSC INTERNETOWA WYCHODZACA", "operation_type", "Transfers", 2),
     ("BLIK ZAKUP", "operation_type", "Shopping & Retail", 3),
     ("POS ZWROT", "operation_type", "Shopping & Retail", 3),
+    ("ZAKUP FIZ UZYCIE KARTY", "operation_type", "Shopping & Retail", 1),
 ]
 
 
 def seed_default_categories(db: Session) -> None:
-    """Insert default categories and rules if they don't exist."""
-    existing = db.query(Category).count()
-    if existing > 0:
-        return
+    """Ensure default categories and rules exist (safe to run repeatedly)."""
+    cat_map: dict[str, Category] = {c.name: c for c in db.query(Category).all()}
 
-    cat_map: dict[str, Category] = {}
     for name, icon, color, sort_order in DEFAULT_CATEGORIES:
-        cat = Category(
-            name=name,
-            icon=icon,
-            color=color,
-            sort_order=sort_order,
-            is_default=(name == "Other"),
-        )
-        db.add(cat)
-        cat_map[name] = cat
+        if name not in cat_map:
+            cat = Category(
+                name=name,
+                icon=icon,
+                color=color,
+                sort_order=sort_order,
+                is_default=(name == "Other"),
+            )
+            db.add(cat)
+            cat_map[name] = cat
 
     db.flush()
 
+    existing_rules = {
+        (r.match_field, r.match_pattern)
+        for r in db.query(CategoryRule.match_field, CategoryRule.match_pattern).all()
+    }
+
     for pattern, match_field, cat_name, priority in DEFAULT_RULES:
         cat = cat_map.get(cat_name)
-        if cat:
-            db.add(CategoryRule(
+        if not cat:
+            continue
+        key = (match_field, pattern)
+        if key in existing_rules:
+            continue
+        db.add(
+            CategoryRule(
                 category_id=cat.id,
                 match_field=match_field,
                 match_pattern=pattern,
                 priority=priority,
-            ))
+            )
+        )
 
     db.commit()
